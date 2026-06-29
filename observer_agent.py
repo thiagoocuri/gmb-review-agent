@@ -1,8 +1,15 @@
 import json
+import re
+import os
 import anthropic
 from dotenv import load_dotenv
 
 load_dotenv()
+
+if not os.getenv("ANTHROPIC_API_KEY"):
+    raise EnvironmentError(
+        "ANTHROPIC_API_KEY não definida. Crie um arquivo .env com base no .env.example."
+    )
 
 _MODEL = "claude-sonnet-4-6"
 
@@ -54,7 +61,16 @@ def analyze_patterns(pairs: list[dict]) -> dict:
         messages=[{"role": "user", "content": prompt}],
     )
 
-    return json.loads(response.content[0].text.strip())
+    raw = response.content[0].text.strip()
+    # Strip markdown code fences Claude may add despite "APENAS JSON" instruction
+    raw = re.sub(r'^```(?:json)?\n?', '', raw)
+    raw = re.sub(r'\n?```$', '', raw)
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise ValueError(
+            f"Claude retornou JSON inválido: {e}\n\nResposta recebida (primeiros 300 chars): {raw[:300]}"
+        ) from e
 
 
 def _format_replies(pairs: list[dict]) -> str:

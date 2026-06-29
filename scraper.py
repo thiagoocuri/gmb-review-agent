@@ -52,14 +52,21 @@ def _navigate_to_reviews(page: Page) -> None:
 def _scroll_reviews(page: Page, max_scrolls: int = 15) -> None:
     try:
         feed = page.locator('div[role="feed"]').first
-        for _ in range(max_scrolls):
-            feed.evaluate("el => el.scrollTop += el.clientHeight")
-            page.wait_for_timeout(800)
+        feed.wait_for(timeout=3000)
     except Exception:
-        pass  # feed not found, reviews already fully loaded
+        return  # feed not found, reviews already fully loaded
+    for _ in range(max_scrolls):
+        feed.evaluate("el => el.scrollTop += el.clientHeight")
+        page.wait_for_timeout(800)
 
 
 def _extract_pairs(page: Page) -> list[dict]:
+    # Assumed DOM structure within container:
+    #   div.d4r55          → reviewer name block
+    #   span.wiI7pd        → review text (reviewer's words)
+    #   div.wiI7pd nth(0)  → owner reply label/header
+    #   div.wiI7pd nth(1)  → owner reply text
+    # These obfuscated class names may change — inspect page HTML if 0 pairs returned.
     pairs = []
     containers = page.locator("div.jftiEf").all()
 

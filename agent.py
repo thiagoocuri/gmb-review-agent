@@ -7,9 +7,6 @@ from observer_agent import analyze_patterns, generate_system_prompt
 
 def run(url: str) -> None:
     try:
-        if "google.com/maps" not in url:
-            raise ValueError("URL inválida. Use uma URL do Google Maps.")
-
         print(f"\n[1/3] Coletando avaliações de: {url}")
         pairs = scrape_gmb_reviews(url)
         print(f"      ✓ {len(pairs)} respostas do proprietário encontradas")

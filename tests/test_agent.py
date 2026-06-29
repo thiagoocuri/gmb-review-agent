@@ -1,6 +1,7 @@
 import pytest
 from unittest.mock import patch
 from pathlib import Path
+import sys
 from agent import run
 
 SAMPLE_URL = "https://www.google.com/maps/place/Hey+Peppers"
@@ -40,3 +41,10 @@ def test_run_exits_1_on_scraper_runtime_error(tmp_path, monkeypatch):
         with pytest.raises(SystemExit) as exc_info:
             run(SAMPLE_URL)
     assert exc_info.value.code == 1
+
+
+def test_run_passes_cid_url_to_scraper():
+    with patch("agent.scrape_gmb_reviews", side_effect=RuntimeError("no replies")) as mock:
+        with pytest.raises(SystemExit):
+            run("https://maps.google.com/?cid=123456")
+    mock.assert_called_once()
