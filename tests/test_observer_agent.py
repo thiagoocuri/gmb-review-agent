@@ -1,6 +1,6 @@
 import pytest
 from unittest.mock import patch, MagicMock
-from observer_agent import analyze_patterns
+from observer_agent import analyze_patterns, generate_system_prompt
 
 SAMPLE_PAIRS = [
     {"reviewer": "Luisa", "review_text": "Experiência incrível!", "owner_reply": "Luisa, teu depoimento nos emociona! 💛"},
@@ -53,4 +53,57 @@ def test_analyze_patterns_sends_all_replies_to_claude():
 
     prompt_text = mock_client.messages.create.call_args.kwargs["messages"][0]["content"]
     assert "Luisa" in prompt_text
+    assert "Gustavo" in prompt_text
+
+
+SAMPLE_PATTERNS = {
+    "idioma_predominante": "misto PT/EN",
+    "regra_de_idioma": "Curtas em inglês; emocionais em português",
+    "abertura": "Usa o primeiro nome do avaliador",
+    "fechamento": "Frase curta de agradecimento",
+    "uso_do_nome": "Sempre na abertura",
+    "emojis": {"usa": True, "quais": ["💛", "🧡"], "quando": "respostas emocionais"},
+    "frases_assinatura": ["Thank you for the support", "It means a lot"],
+    "personalizacao": "Média",
+    "tom_geral": "Caloroso, informal, bilíngue",
+    "padrao_por_tipo": {
+        "avaliacao_curta": "Resposta curta em inglês",
+        "avaliacao_detalhada": "Resposta longa em português",
+        "avaliacao_emocional": "Abre em português com nome",
+    },
+}
+
+SAMPLE_REPLIES = [
+    "Thank you for the support, Luisa! It means a lot! 💛",
+    "Gustavo, que alegria ler esse teu depoimento! 🧡",
+]
+
+MOCK_SYSTEM_PROMPT = """\
+# System Prompt: Respondedor de Avaliações
+
+## Identidade
+Você é um assistente que responde avaliações do Google em nome do proprietário.
+
+## Tom e Voz
+Caloroso, informal e bilíngue (PT/EN).
+"""
+
+
+def test_generate_system_prompt_returns_non_empty_string():
+    with patch("observer_agent.anthropic.Anthropic", return_value=_mock_client(MOCK_SYSTEM_PROMPT)):
+        result = generate_system_prompt(SAMPLE_PATTERNS, SAMPLE_REPLIES)
+
+    assert isinstance(result, str)
+    assert len(result) > 50
+
+
+def test_generate_system_prompt_passes_patterns_and_examples_to_claude():
+    mock_client = _mock_client(MOCK_SYSTEM_PROMPT)
+
+    with patch("observer_agent.anthropic.Anthropic", return_value=mock_client):
+        generate_system_prompt(SAMPLE_PATTERNS, SAMPLE_REPLIES)
+
+    prompt_text = mock_client.messages.create.call_args.kwargs["messages"][0]["content"]
+    assert "Thank you for the support" in prompt_text
+    assert "misto PT/EN" in prompt_text
     assert "Gustavo" in prompt_text

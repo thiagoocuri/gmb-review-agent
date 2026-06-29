@@ -67,3 +67,58 @@ def _format_replies(pairs: list[dict]) -> str:
         lines.append(f"Resposta do proprietário: {pair['owner_reply']}")
         lines.append("")
     return "\n".join(lines)
+
+
+_GENERATION_SYSTEM = (
+    "Você é um especialista em redação de instruções para IA. "
+    "Sua tarefa é transformar uma análise de estilo de comunicação em um system prompt "
+    "operacional, claro e acionável, para uma IA que responderá avaliações do Google My Business "
+    "no lugar do proprietário real."
+)
+
+_GENERATION_PROMPT = """\
+Com base na análise de estilo abaixo, crie um system prompt completo em Markdown
+para uma IA que responderá avaliações futuras do Google My Business exatamente como este proprietário faria.
+
+ANÁLISE DE ESTILO:
+{patterns_json}
+
+EXEMPLOS REAIS DE RESPOSTAS DO PROPRIETÁRIO:
+{examples_block}
+
+O system prompt deve conter estas 9 seções obrigatórias:
+1. **Identidade** — quem a IA representa e qual é o objetivo
+2. **Tom e Voz** — adjetivos e descrição do estilo de comunicação
+3. **Regras de Idioma** — quando usar português, inglês ou mistura, com exemplos concretos
+4. **Estrutura de Resposta** — como abrir, desenvolver e fechar cada resposta
+5. **Uso do Nome** — como e quando usar o nome do avaliador
+6. **Emojis** — quais usar, quando e com que frequência
+7. **Frases-Chave** — expressões reais do proprietário para usar naturalmente (lista)
+8. **Respostas por Tipo** — instruções específicas para:
+   - Avaliação curta (1-2 linhas)
+   - Avaliação detalhada e pessoal
+   - Avaliação emocional / tocante
+   - Avaliação negativa ou com crítica (mesmo sem exemplos no corpus — infira pelo tom geral)
+9. **O Que Nunca Fazer** — comportamentos genéricos a evitar
+
+Escreva o system prompt em primeira pessoa (dirigido à IA), em português, claro e direto.\
+"""
+
+
+def generate_system_prompt(patterns: dict, sample_replies: list[str]) -> str:
+    patterns_json = json.dumps(patterns, ensure_ascii=False, indent=2)
+    examples_block = "\n".join(f"- {reply}" for reply in sample_replies)
+    prompt = _GENERATION_PROMPT.format(
+        patterns_json=patterns_json,
+        examples_block=examples_block,
+    )
+
+    client = anthropic.Anthropic()
+    response = client.messages.create(
+        model=_MODEL,
+        max_tokens=4000,
+        system=_GENERATION_SYSTEM,
+        messages=[{"role": "user", "content": prompt}],
+    )
+
+    return response.content[0].text.strip()
